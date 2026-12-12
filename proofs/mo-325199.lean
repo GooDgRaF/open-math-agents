@@ -1,57 +1,37 @@
 import OMAStatements.S_mo_325199
-import Mathlib
 
 open Set
-
-namespace OMA.P_mo_325199
-
-private theorem eq_of_openSegment_max {E : Type} [AddCommGroup E] [Module ℝ E]
-    {f : E → ℝ} (hf : ConvexOn ℝ univ f) {x y z : E} {c : ℝ}
-    (hx : f x ≤ c) (hy : f y ≤ c) (hz : z ∈ openSegment ℝ x y)
-    (hlevel : f z = c) : f x = c := by
-  obtain ⟨a, b, ha, hb, hab, rfl⟩ := hz
-  have hconv := hf.2 (mem_univ x) (mem_univ y) ha.le hb.le hab
-  simp only [smul_eq_mul] at hconv
-  rw [hlevel] at hconv
-  apply le_antisymm hx
-  by_contra! hlt
-  have hsum : a * c + b * c = c := by rw [← add_mul, hab, one_mul]
-  nlinarith only [hconv, hsum, hlt, hy, ha, hb.le]
-
-end OMA.P_mo_325199
-
-open OMA.P_mo_325199
 
 theorem OMA.solution : type_of% @OMA.S_mo_325199.main := by
   intro n f hf _ _
   constructor
-  · intro hflat c z hlevel
-    change f z = c at hlevel
-    apply mem_extremePoints_iff_left.mpr
-    refine ⟨le_of_eq hlevel, ?_⟩
-    intro x hx y hy hz
-    by_contra hxz
-    have hzy : z ≠ y := by
-      intro h
-      subst y
-      exact hxz (right_mem_openSegment_iff.mp hz)
-    have hfx := eq_of_openSegment_max hf hx hy hz hlevel
-    apply hflat x z hxz
-    intro w hw
-    rw [hfx]
-    by_cases hwz : w = z
-    · rw [hwz, hlevel]
-    have hwc := hf.le_on_segment (mem_univ x) (mem_univ z) hw
-    rw [hfx, hlevel, max_self] at hwc
-    have hzw := ((mem_segment_iff_wbtw.mp (openSegment_subset_segment ℝ x y hz)).trans_left_right (mem_segment_iff_wbtw.mp hw)).mem_segment
-    exact eq_of_openSegment_max hf hwc hy
-      (mem_openSegment_of_ne_left_right hwz (Ne.symm hzy) hzw) hlevel
+  · intro hflat c z hz
+    change f z = c at hz
+    refine mem_extremePoints_iff_left.mpr ⟨hz.le, ?_⟩
+    intro x hx y hy hxy
+    change f x ≤ c at hx
+    change f y ≤ c at hy
+    by_contra hne
+    -- Every w between x and z attains the same level, since z lies between w and y.
+    have level (w) (hw : w ∈ segment ℝ x z) : f w = c := by
+      have le := (hf.le_on_segment (mem_univ x) (mem_univ z) hw).trans (max_le hx hz.le)
+      by_cases e : w = z
+      · exact e ▸ hz
+      have hzy : y ≠ z := by
+        rintro rfl
+        exact hne (right_mem_openSegment_iff.mp hxy)
+      have seg := (mem_segment_iff_wbtw.mp (openSegment_subset_segment ℝ x y hxy)).trans_left_right
+        (mem_segment_iff_wbtw.mp hw)
+      obtain ⟨a,b,ha,hb,hab,r⟩ := mem_openSegment_of_ne_left_right e hzy seg.mem_segment
+      have t := hf.2 (mem_univ w) (mem_univ y) ha.le hb.le hab
+      rw [r, hz, smul_eq_mul, smul_eq_mul] at t
+      apply le.antisymm
+      by_contra! hlt
+      linarith only [t, mul_le_mul_of_nonneg_left hy hb.le, congrArg (· * c) hab,
+        mul_lt_mul_of_pos_left hlt ha]
+    exact hflat x z hne fun w hw => (level w hw).trans (level x (left_mem_segment ..)).symm
   · intro hext x y hxy hconst
-    let z := midpoint ℝ x y
-    have hz : z ∈ openSegment ℝ x y := midpoint_mem_openSegment x y
-    have hlevel : z ∈ {w | f w = f x} :=
-      hconst z (openSegment_subset_segment ℝ x y hz)
-    have hy : y ∈ {w | f w ≤ f x} := (hconst y (right_mem_segment ℝ x y)).le
-    have hx : x ∈ {w | f w ≤ f x} := by simp
-    have hz' := (mem_extremePoints.mp (hext (f x) hlevel)).2 x hx y hy hz
-    exact hxy (hz'.1.trans hz'.2.symm)
+    have h := midpoint_mem_openSegment (𝕜 := ℝ) x y
+    have hz := hext (f x) (hconst _ (openSegment_subset_segment ℝ x y h))
+    have e := (mem_extremePoints.mp hz).2 x (show f x ≤ f x from le_rfl) y (hconst y (right_mem_segment ..)).le h
+    exact hxy (e.1.trans e.2.symm)

@@ -7,8 +7,7 @@ import OMAStatements.S_mo_435361
 open Real MeasureTheory
 
 theorem OMA.solution : type_of% @OMA.S_mo_435361.main := by
-  intro C hC hb p _
-  have hfin : volume C < ⊤ := hb.measure_lt_top
+  intro C _ hb p _
   have hint : ∀ g : ℝ × ℝ → ℝ, Continuous g → IntegrableOn g C := by
     intro g hg
     exact (hg.continuousOn.integrableOn_compact hb.isCompact_closure).mono_set subset_closure
@@ -28,20 +27,11 @@ theorem OMA.solution : type_of% @OMA.S_mo_435361.main := by
     have := sin_sq_add_cos_sq θ
     nlinarith [this]
   have hcont : Continuous fun θ : ℝ => cos (2 * θ) * D - 2 * sin (2 * θ) * E := by fun_prop
-  have h0 : cos (2 * 0) * D - 2 * sin (2 * 0) * E = D := by simp
-  have h1 : cos (2 * (π / 2)) * D - 2 * sin (2 * (π / 2)) * E = -D := by
-    rw [show 2 * (π / 2) = π by ring, cos_pi, sin_pi]; ring
-  have hle : (0 : ℝ) ≤ π / 2 := by positivity
-  obtain ⟨θ, -, hθ⟩ : ∃ θ ∈ Set.Icc (0 : ℝ) (π / 2),
-      cos (2 * θ) * D - 2 * sin (2 * θ) * E = 0 := by
-    rcases le_total 0 D with hd | hd
-    · have := intermediate_value_Icc' hle hcont.continuousOn
-      rw [h0, h1] at this
-      exact this ⟨by linarith, hd⟩
-    · have := intermediate_value_Icc hle hcont.continuousOn
-      rw [h0, h1] at this
-      exact this ⟨hd, by linarith⟩
-  refine ⟨θ, ?_⟩
-  have := key θ
-  rw [hθ] at this
-  linarith
+  have between := intermediate_value_uIcc (a := (0 : ℝ)) (b := π/2) hcont.continuousOn
+  obtain ⟨θ, -, hθ⟩ := between (show (0 : ℝ) ∈ _ from by
+    simp only [Set.mem_uIcc, mul_zero, cos_zero, one_mul, sin_zero, zero_mul, sub_zero,
+      show 2 * (π / 2) = π by ring, cos_pi, sin_pi, neg_mul]
+    rcases le_total 0 D with hd|hd
+    · exact Or.inr ⟨by linarith, hd⟩
+    · exact Or.inl ⟨hd, by linarith⟩)
+  exact ⟨θ, sub_eq_zero.mp ((key θ).trans hθ)⟩
